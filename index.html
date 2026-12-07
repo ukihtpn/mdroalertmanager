@@ -552,6 +552,7 @@ button.pill{border:0;cursor:pointer;font-family:inherit}
 .btnrow{display:flex;gap:8px;flex-wrap:wrap}
 .pcards{display:flex;flex-direction:column;gap:8px;margin-top:10px}@media(min-width:1100px){.pcards.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 .sidel .sidet{max-height:72vh;overflow:auto;border:1px solid var(--line);border-radius:8px}.sidel table{width:100%}.sidel td{padding:2px 4px}.sidel input{width:100%;font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}.sidel tr.sbad input:first-child{border-color:var(--crit);background:var(--crit-soft)}
+.mlplace{border:0;background:none;padding:0;cursor:pointer;display:inline-flex;gap:4px;flex-wrap:wrap;align-items:center;text-align:left}.mlplace:hover .p-brand{filter:brightness(.95);text-decoration:underline}
 #warnPop{position:fixed;inset:0;z-index:2147483001;background:rgba(10,25,45,.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px}#warnPop[hidden]{display:none}
 #warnPop .obx{background:var(--card,#fff);color:var(--ink,#0f2640);border-radius:18px;padding:24px 22px 18px;max-width:420px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 #warnPop h3{margin:10px 0 6px;font-size:19px}#warnPop p{margin:0 0 16px;font-size:15px;line-height:1.5;white-space:pre-line;word-break:break-word}#warnPop .btn{min-width:120px;justify-content:center}
@@ -1547,11 +1548,13 @@ function mqAnsMap(){const k0=CENSUS.length+"|"+(window._mqAnsV||0);if(window._mq
   CENSUS.forEach(c=>{if(c.date<lo)return;(c.rows||[]).forEach(r=>{if(r.mq){const k=mqKey(r);m[k]={...(m[k]||{}),...r.mq}}})});window._mqAM={k:k0,m};return m}
 function mqList(rows){const C=CASES.filter(c=>c.tag==="Aktif"&&!c.syn&&c.name);const out=[];const AM=mqAnsMap();rows.forEach(r=>{if(!r.name||r.imp)return;const am=AM[mqKey(r)];if(am)r.mq={...am,...(r.mq||{})};let o=[];try{o=allOrgs(r)}catch(e){}if(o.length)return;const seen=new Set();
   const icOk=c=>{const i1=normR(r.ic),i2=normR(c.ic);return!(i1&&i2&&i1.length>=6&&i2.length>=6&&i1!==i2&&!BABY.test(String(r.name)))};
-  C.forEach(c=>{if(r.mq&&r.mq[c.id])return;if(same(c,r))return;if(!icOk(c))return;const k=normN(c.name);if(seen.has(k))return;if(!nmLike(r.name,c.name))return;seen.add(k);out.push({r,c})});
-  let linked=null;try{linked=ctRec(r)}catch(e){}if(!linked)CONTACTS.forEach(x=>{if(x.del||x.org!=="CRE"||!x.name)return;if(r.mq&&r.mq[x.id])return;if(same(x,r)||!icOk(x))return;const k=normN(x.name);if(seen.has(k))return;if(!nmLike(r.name,x.name))return;seen.add(k);out.push({r,c:x,ct:1})})});return out}
+  C.forEach(c=>{if(r.mq&&(r.mq[c.id]||r.mq["N:"+normN(c.name)]))return;if(same(c,r))return;if(!icOk(c))return;const k=normN(c.name);if(seen.has(k))return;if(!nmLike(r.name,c.name))return;seen.add(k);out.push({r,c})});
+  let linked=null;try{linked=ctRec(r)}catch(e){}if(!linked)CONTACTS.forEach(x=>{if(x.del||x.org!=="CRE"||!x.name)return;if(r.mq&&(r.mq[x.id]||r.mq["N:"+normN(x.name)]))return;if(same(x,r)||!icOk(x))return;const k=normN(x.name);if(seen.has(k))return;if(!nmLike(r.name,x.name))return;seen.add(k);out.push({r,c:x,ct:1})})});return out}
 function mqAns(w,d,bed,nm,id,v){const hit=[];const c=censusOf(w,d);if(c)c.rows.forEach(r=>{if(String(r.bed)===String(bed)&&normN(r.name)===normN(nm))hit.push(r)});window._mqAnsV=(window._mqAnsV||0)+1;
   {const k0=hit[0]?mqKey(hit[0]):"";if(k0)CENSUS.forEach(x=>{if(x.ward===w&&x.date!==d&&x.date>=addDays(TODAY,-14))(x.rows||[]).forEach(r=>{if(mqKey(r)===k0&&!hit.includes(r))hit.push(r)})})}if(S.ed&&S.ed.ward===w)(S.ed.rows||[]).forEach(r=>{if(String(r.bed)===String(bed)&&normN(r.name)===normN(nm))hit.push(r)});
-  const K=CASES.find(x=>x.id===id)||CONTACTS.find(x=>x.id===id);if(!hit.length){warnPop("Census row not found.");return}hit.forEach(r=>{r.mq={...(r.mq||{}),[id]:v};if(v==="Y"&&K){if(!normRN(r.rn)&&K.rn)r.rn=K.rn;else if(K.rn&&normRN(K.rn)!==normRN(r.rn))r.rns=[...new Set([...(r.rns||[]),K.rn])];if(!normR(r.ic)&&K.ic)r.ic=K.ic}r.ed_by=S.icn||S.ward||"";r.ed_at=Date.now()});
+  const K=CASES.find(x=>x.id===id)||CONTACTS.find(x=>x.id===id);if(!hit.length){warnPop("Census row not found.");return}/* the same person can be in the masterlist / CRE line listing several times (e.g. close contact of 2 index cases): one answer covers all of them */
+  const ids=K?[...new Set([id,...CASES.filter(x=>x.name&&same(x,K)).map(x=>x.id),...CONTACTS.filter(x=>!x.del&&x.name&&same(x,K)).map(x=>x.id)])]:[id];const nk=K&&K.name?"N:"+normN(K.name):"";
+  hit.forEach(r=>{r.mq={...(r.mq||{})};ids.forEach(i=>r.mq[i]=v);if(nk)r.mq[nk]=v;if(v==="Y"&&K){if(!normRN(r.rn)&&K.rn)r.rn=K.rn;else if(K.rn&&normRN(K.rn)!==normRN(r.rn))r.rns=[...new Set([...(r.rns||[]),K.rn])];if(!normR(r.ic)&&K.ic)r.ic=K.ic}r.ed_by=S.icn||S.ward||"";r.ed_at=Date.now()});
   if(v==="Y"&&K&&S.role==="uki"){const rn=normRN(hit[0].rn);if(rn&&rn!==normRN(K.rn))K.rns=[...new Set([...(K.rns||[]),hit[0].rn])]}
   try{MIX=null;LOCC=null}catch(e){}toast(v==="Y"?`${nm} marked as ${K?K.name:"the patient"}${K&&K.subtype?" ("+subL(K.subtype)+")":K&&K.role?" (CRE "+(K.role==="INDEX"?"index":"close contact")+")":""}.`:`OK, ${nm} is a different patient.`);refresh()}
 /* dashboard: all wards today, names that look like a masterlist MDRO patient or a CRE line-listing patient */
@@ -1605,7 +1608,18 @@ function nowPill(c){const l=locate(c);const sm=x=>x.replace('class="pill','class
   if(c.dis_status==="Discharged")return sm(`<span class="pill p-mut" title="From the masterlist">Discharge${isD(c.dis_date)?" "+fmt(c.dis_date):""}</span>`);
   if(c.dis_status==="Transferred to other hospital")return sm(`<span class="pill p-mut" title="From the masterlist">To another hospital${isD(c.dis_date)?" "+fmt(c.dis_date):""}</span>`);
   if(c.dis_status==="In ward"&&c.dis_ward)return sm(`<span class="pill p-ok" title="From the masterlist">${esc(c.dis_ward)}${c.dis_bed?" · bed "+esc(c.dis_bed):""}</span>`);
+  if(S.role==="uki"&&recentLab(c))return`<button type="button" class="mlplace" title="Patient is in a ward: place on a bed" onclick="event.stopPropagation();mlPlace('${c.id}')">${sm(locPill(l,c))}<span class="pill pill-sm p-brand">＋ Place in ward</span></button>`;
   return sm(locPill(l,c))}
+/* masterlist: UKI knows the patient is in a ward that has not put him in its census yet: choose the ward and bed (same as placing from the Mapping) */
+function mlPlace(id){const c=CASES.find(x=>x.id===id);if(!c)return;const w0=WCFG[c.dis_ward]?c.dis_ward:WCFG[c.ward]?c.ward:WARDS.find(w=>WCFG[w])||"";
+  openModal(`<div class="m-head"><div class="hx"><h3>Place in ward · ${esc(c.name)}</h3><p>RN ${esc(c.rn||"—")} · ${esc(subL(c.subtype||""))} · not yet in any ward census</p></div>${xBtn()}</div>
+  <div class="m-body"><div class="fld"><label for="mpW">Ward</label><select id="mpW" onchange="mlPlaceBeds()">${WARDS.filter(w=>WCFG[w]).map(w=>`<option${w===w0?" selected":""}>${esc(w)}</option>`).join("")}</select></div>
+   <div class="fld"><label for="mpB">Bed</label><select id="mpB"></select></div>
+   <div class="hint">The patient is shown as MDRO in this ward on the Dashboard and Mapping today (“Identified by UKI”). The ward confirms the bed in its next census.</div></div>
+  <div class="m-foot"><button class="btn btn-ghost" onclick="askClose()">Cancel</button><span class="sp"></span><button class="btn btn-pri" onclick="mlPlaceSave('${c.id}')">Place on this bed</button></div>`);mlPlaceBeds()}
+function mlPlaceBeds(){const w=$("mpW").value;const W=WCFG[w];if(!W)return;const lc=latestCensus(w);const occ=b=>{const r=lc&&lc.rows.find(r=>r.name&&String(matchBed(w,r.bed))===String(b));return r?" — "+r.name+" ("+fmt(lc.date)+")":""};
+  $("mpB").innerHTML=`<option value="">— choose bed —</option>`+W.beds.map(b=>`<option value="${esc(b)}">${esc(b)}${esc(occ(b))}</option>`).join("")}
+function mlPlaceSave(id){const w=$("mpW").value,bed=$("mpB").value;if(!w||!bed){warnPop("Choose the ward and the bed.");return}S.ub={...(S.ub||{}),w,bed};ukiBedSet(id)}
 function locSub(l){if(["DC","DIED","OH"].includes(l.st))return`Last bed: ${esc(l.ward)} · ${esc(l.bed)}`;if(l.st==="TR")return`Last bed ${esc(l.from)} · ${esc(l.bed)}, awaiting census ${esc(l.ward)}`;if(l.st==="IN")return`Census ${fmt(l.date)}`;return""}
 /* bed state for mapping */
 let IMPMODE=false;
