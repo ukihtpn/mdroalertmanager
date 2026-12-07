@@ -552,6 +552,11 @@ button.pill{border:0;cursor:pointer;font-family:inherit}
 .btnrow{display:flex;gap:8px;flex-wrap:wrap}
 .pcards{display:flex;flex-direction:column;gap:8px;margin-top:10px}@media(min-width:1100px){.pcards.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 .sidel .sidet{max-height:72vh;overflow:auto;border:1px solid var(--line);border-radius:8px}.sidel table{width:100%}.sidel td{padding:2px 4px}.sidel input{width:100%;font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}.sidel tr.sbad input:first-child{border-color:var(--crit);background:var(--crit-soft)}
+#ocrBusy{position:fixed;inset:0;z-index:2147483000;background:rgba(10,25,45,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px}#ocrBusy[hidden]{display:none}
+#ocrBusy .obx{background:var(--card,#fff);color:var(--ink,#0f2640);border-radius:18px;padding:26px 24px 20px;max-width:420px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#ocrBusy h3{margin:12px 0 6px;font-size:19px}#ocrBusy p{margin:4px 0;font-size:14px}#ocrBusy .obt{color:var(--mut,#5b6878)}
+#ocrBusy .obw{margin:14px 0;padding:10px 12px;border-radius:12px;background:#FFF4D6;color:#6b4a00;font-size:13.5px;line-height:1.45;text-align:left}
+#ocrBusy .obsp{width:46px;height:46px;margin:0 auto;border-radius:50%;border:5px solid rgba(20,140,120,.2);border-top-color:#148c78;animation:obspin 1s linear infinite}@keyframes obspin{to{transform:rotate(360deg)}}
 .wtbl tr.bldrow td{background:var(--brand-soft)!important;color:var(--brand);font-weight:800;text-align:left;font-size:12.5px;letter-spacing:.02em;padding:9px 14px;position:static!important;max-width:none!important;width:auto!important;border-top:2px solid var(--brand)}
 .d7due{font-size:11px;font-weight:700;color:var(--mut);margin-top:3px}.d7due.now,.swrem .now{color:var(--warn)}.d7due.late,.swrem .late{color:var(--crit)}.swrem summary{cursor:pointer;list-style:none}.swh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0 6px}
 .cxdates{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--mut)}.cxdates input{margin-left:4px;padding:5px 8px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
@@ -1147,7 +1152,8 @@ a.srcchip:hover{background:color-mix(in srgb,#16a34a 18%,var(--panel))}
 <section id="docView" hidden></section>
 <div id="modalBg" class="modal-bg" hidden onclick="if(event.target===this)askClose()"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
 <div id="toast" hidden></div>
-<input type="file" id="fileIn" accept=".xlsx,.xls,.csv,.pdf,application/pdf" hidden>
+<div id="ocrBusy" hidden role="alertdialog" aria-modal="true" aria-labelledby="obT"><div class="obx"><div class="obsp" aria-hidden="true"></div><h3 id="obT">Reading the patient list…</h3><p id="obM">Starting…</p><p class="obt"><b id="obS">0</b> s · usually 20–90 seconds</p><div class="obw"><b>Please wait on this page.</b> Do not close the app, lock the phone or open another page until it finishes — the list will be lost.</div><button class="btn btn-ghost btn-sm" onclick="ocrCancel()">Cancel</button></div></div>
+<input type="file" id="fileIn" accept=".xlsx,.xls,.csv,.pdf,application/pdf,image/*" hidden>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -3955,7 +3961,7 @@ function rCensus(){try{edDedupe()}catch(e){console.warn(e)}if(!S.ed||S.ed.ward!=
     <div class="fld" style="grid-column:1/-1;min-width:0"><label for="edRem">Notes (remarks)</label><input id="edRem" value="${esc(S.ed.remarks)}" oninput="S.ed.remarks=this.value" placeholder="Optional"></div></div></div>
   ${layoutPanel()}
   <div class="panel stepbox" id="st2box"><div class="stephd"><span>3</span><div><b>Load the patient name list</b><p>${S.ed.rows.some(r=>r.name)?"Yesterday's list has been loaded. Import today's Excel to replace the list":"Import today's Excel or paste the list"} (bed, disease and device columns are optional). A PDF of the diet order form (BORANG PESANAN MAKANAN) can be read too, or fill directly on the ward plan in Step 4.</p></div></div>
-   <div class="btnrow"><button class="btn btn-pri" onclick="$('fileIn').click()">${svg("up")}Import Excel / CSV / PDF</button><button class="btn btn-ghost" onclick="openPaste()">Paste</button>${S.ed&&S.ed.rows.length?`<button class="btn btn-ghost" style="color:var(--crit)" onclick="clearList()">Clear list</button>`:""}<button class="btn btn-ghost" onclick="askUseLast()" ${last?"":"disabled"}>${last?"Copy list from "+fmt(last.date):"Copy previous list"}</button>${S.edUndo&&S.edUndo.ward===S.ward?`<button class="btn btn-ghost" onclick="edUndo()">↶ Undo</button>`:""}</div>
+   <div class="btnrow"><button class="btn btn-pri" onclick="$('fileIn').click()">${svg("up")}Import Excel / PDF / Photo</button><button class="btn btn-ghost" onclick="openPaste()">Paste</button>${S.ed&&S.ed.rows.length?`<button class="btn btn-ghost" style="color:var(--crit)" onclick="clearList()">Clear list</button>`:""}<button class="btn btn-ghost" onclick="askUseLast()" ${last?"":"disabled"}>${last?"Copy list from "+fmt(last.date):"Copy previous list"}</button>${S.edUndo&&S.edUndo.ward===S.ward?`<button class="btn btn-ghost" onclick="edUndo()">↶ Undo</button>`:""}</div>
    <div class="hint" style="margin:10px 0 0">The app cannot read your list? <button class="linkbtn" onclick="cenHelpOpen()">Send the photo / PDF to UKI</button>${(L=>L.length?` · <b>${L.map(r=>`sent ${fmtT(r.at)}${r.status==="taken"?" · UKI is filling it":" · waiting for UKI"}`).join(", ")}</b>`:"")(chOpen(S.ward).filter(r=>r.date===CD()))}</div>
    <div class="hint" style="margin:6px 0 0">Want to try? Download a sample Excel (dummy data for this ward): <button class="linkbtn" onclick="sampleXlsx(true)">with bed</button> · <button class="linkbtn" onclick="sampleXlsx(false)">without bed</button></div>
    <div class="hint" id="st2" style="margin:8px 0 0"></div></div>
@@ -4148,16 +4154,31 @@ async function ocrPages(f,max){const imgs=[];
   return imgs}
 /* soften fine patterns (photo of a screen, printer dots) before reading */
 function smoothCv(cv){const s=document.createElement("canvas");s.width=Math.max(1,Math.round(cv.width*.5));s.height=Math.max(1,Math.round(cv.height*.5));const x=s.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(cv,0,0,s.width,s.height);const o=document.createElement("canvas");o.width=cv.width;o.height=cv.height;const y=o.getContext("2d");y.imageSmoothingQuality="high";y.drawImage(s,0,0,o.width,o.height);return o}
+/* photo taken slightly tilted (a few degrees): the text lines slope, so one table row reads as two. Find the tilt from the
+   dark pixels (the angle where the rows line up best) and straighten the page before reading */
+function deskewCv(cv){const k=Math.min(1,900/Math.max(cv.width,cv.height));const w=Math.round(cv.width*k),h=Math.round(cv.height*k);const sc=document.createElement("canvas");sc.width=w;sc.height=h;const g=sc.getContext("2d");g.drawImage(cv,0,0,w,h);
+  const d=g.getImageData(0,0,w,h).data;const P=[];for(let y=0;y<h;y+=1)for(let x=0;x<w;x+=2){const i=(y*w+x)*4;if(d[i]+d[i+1]+d[i+2]<300)P.push(x,y)}if(P.length<400)return cv;
+  const score=a=>{const r=a*Math.PI/180,s=Math.sin(r),c=Math.cos(r);const H=new Float32Array(h*2+w);for(let i=0;i<P.length;i+=2){const yy=Math.round(P[i+1]*c-P[i]*s)+w;if(yy>=0&&yy<H.length)H[yy]++}let t=0;for(let i=0;i<H.length;i++)t+=H[i]*H[i];return t};
+  let best=0,bs=score(0);for(let a=-5;a<=5.001;a+=0.25){const v=score(a);if(v>bs){bs=v;best=a}}for(let a=best-0.2;a<=best+0.2;a+=0.05){const v=score(a);if(v>bs){bs=v;best=a}}
+  if(Math.abs(best)<0.3)return cv;const r=-best*Math.PI/180;const o=document.createElement("canvas");o.width=cv.width;o.height=cv.height;const x=o.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,o.width,o.height);x.translate(o.width/2,o.height/2);x.rotate(r);x.drawImage(cv,-cv.width/2,-cv.height/2);return o}
+/* share of patient rows (with a name / RN) whose bed cell is empty */
+function bedGaps(T){const hi=T.findIndex(r=>r.some(c=>/NAMA|NAME|PESAKIT/i.test(c))&&r.some(c=>/KATIL|BED/i.test(c)));if(hi<0)return 0;const bi=T[hi].findIndex(c=>/KATIL|BED/i.test(c));
+  const B=T.slice(hi+1).filter(r=>r.some((c,i)=>i!==bi&&/[A-Z]{3,}|\d{5,}/i.test(c)));if(B.length<3)return 0;return B.filter(r=>!/\d/.test(r[bi]||"")).length/B.length}
+async function tessWords(cv,psm){if(!Tesseract.createWorker)return null;if(!window._TW)window._TW=Tesseract.createWorker("eng");const w=await window._TW;await w.setParameters({tessedit_pageseg_mode:psm});let r;try{r=await w.recognize(cv,{},{text:true,tsv:true,blocks:true})}finally{await w.setParameters({tessedit_pageseg_mode:"3"})}
+  const D=r&&r.data||{};return D.words&&D.words.length?D.words.map(w=>({t:w.text,x0:w.bbox.x0,y0:w.bbox.y0,x1:w.bbox.x1,y1:w.bbox.y1,conf:w.confidence,sy:(w.symbols||[]).map(c=>({t:c.text,x0:c.bbox.x0,x1:c.bbox.x1}))})):tsvWords(D.tsv)}
 async function ocrGrid(f,say,turn,opt){await loadTessA();opt=opt||{};const out=[];let imgs=[];
   if(/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)){const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;for(let pn=1;pn<=Math.min(pdf.numPages,3);pn++){const pg=await pdf.getPage(pn);const v0=pg.getViewport({scale:1});const vp=pg.getViewport({scale:(window._ocrMax||4200)/Math.max(v0.width,v0.height)});const cv=document.createElement("canvas");cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);const cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,cv.width,cv.height);await pg.render({canvasContext:cx,viewport:vp}).promise;imgs.push(cv)}}
   else{const u=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)});const im=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=u});const k=Math.min(3.2,(window._ocrMax||4200)/Math.max(im.width,im.height));const cv=document.createElement("canvas");cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);const cx=cv.getContext("2d");cx.drawImage(im,0,0,cv.width,cv.height);imgs.push(cv)}
-  imgs=imgs.map(c=>{let x=rotCanvas(c,turn||0);if(opt.smooth)x=smoothCv(x);return opt.nocrop?x:cropTable(x)});window._scan=null;for(let i=0;i<imgs.length;i++){if(say)say(`Reading page ${i+1} of ${imgs.length}…`);const cv=imgs[i];
+  imgs=imgs.map(c=>{let x=rotCanvas(c,turn||0);try{x=deskewCv(x)}catch(e){}if(opt.smooth)x=smoothCv(x);return opt.nocrop?x:cropTable(x)});window._scan=null;for(let i=0;i<imgs.length;i++){if(say)say(`Reading page ${i+1} of ${imgs.length}…`);const cv=imgs[i];
     if(i===0){try{const k=Math.min(1,1800/Math.max(cv.width,cv.height));const sc=document.createElement("canvas");sc.width=Math.round(cv.width*k);sc.height=Math.round(cv.height*k);sc.getContext("2d").drawImage(cv,0,0,sc.width,sc.height);window._scan={img:sc.toDataURL("image/jpeg",.8),w:cv.width,h:cv.height,name:f.name,words:[]}}catch(e){}}
     const band=cleanTable(cv);
     const r=await Tesseract.recognize(cv,"eng",{},{text:true,tsv:true,blocks:true});const D=r&&r.data||{};
     let W=(D.words&&D.words.length?D.words.map(w=>({t:w.text,x0:w.bbox.x0,y0:w.bbox.y0,x1:w.bbox.x1,y1:w.bbox.y1,conf:w.confidence,sy:(w.symbols||[]).map(c=>({t:c.text,x0:c.bbox.x0,x1:c.bbox.x1}))})):tsvWords(D.tsv));
     if(i===0&&window._scan)window._scan.words=W.map(w=>({t:String(w.t||""),y:(w.y0+w.y1)/2,x:w.x0}));
-    const T=(band.xs||[]).length>=4?ruledTable(W,band,band.xs):null;if(T){T.forEach(r=>out.push(r));continue}
+    let T=(band.xs||[]).length>=4?ruledTable(W,band,band.xs):null;
+    /* a narrow column of short numbers (KATIL 1, 2, 3…) is sometimes taken as sideways text and lost: read the page again as one column of text lines (PSM 4) and keep the better result */
+    if(T&&bedGaps(T)>0.4){try{const W2=await tessWords(cv,"4");const T2=W2&&ruledTable(W2,band,band.xs);if(T2&&bedGaps(T2)<bedGaps(T))T=T2}catch(e){console.warn("OCR psm4:",e)}}
+    if(T){T.forEach(r=>out.push(r));continue}
     const P=wordsToItems(W,band);if(P.it.length)gridFromItems(P.it,P.tol,out)}
   return out}
 /* table with ruled columns: columns = spaces between the vertical lines, rows = text lines (or one ruled row when it holds a single entry) */
@@ -4231,16 +4252,37 @@ async function pdfNameList(f){let G=null;try{G=await pdfGrid(f)}catch(e){}
   const hasHead=G&&G.slice(0,40).some(r=>r.some(x=>/nama|name/i.test(x))&&r.some(x=>/katil|bed/i.test(x)));
   if(!hasHead){scanList(f);return}window._ocrList=0;try{window._scan=await scanSnap(f)}catch(e){window._scan=null}listFromGrid(G,f)}
 /* scanned PDF / photo of the patient list (CamScanner etc.): read it with OCR on the device */
-async function scanList(f){toast("Scanned list: reading the text on this device… 20–60 seconds the first time.");let G=null;
+/* full-screen "please wait" while a photo / scan is being read (it can take over a minute on a phone): staff must not leave the page, or the list is lost */
+function ocrBusy(on){const e=$("ocrBusy");if(!e)return;clearInterval(window._obI);window._ocrB=!!on;e.hidden=!on;if(on){window._ocrX=0;const t0=Date.now();$("obS").textContent="0";$("obM").textContent="Starting…";window._obI=setInterval(()=>{$("obS").textContent=Math.round((Date.now()-t0)/1000)},1000)}}
+function ocrCancel(){window._ocrX=1;ocrBusy(0);toast("Reading cancelled.")}
+window.addEventListener("beforeunload",e=>{if(window._ocrB){e.preventDefault();e.returnValue=""}});
+async function scanList(f){if(window._ocrB)return;ocrBusy(1);const w0=S.ward,d0=CD(),t0=S.tab;try{await scanList0(f,()=>window._ocrX||S.ward!==w0||CD()!==d0||S.tab!==t0)}finally{const x=window._ocrX;ocrBusy(0);window._ocrX=x}}
+async function scanList0(f,stop){toast("Scanned list: reading the text on this device…");let G=null;
   try{G=await ocrGrid(f,m=>toast("Scanned list: "+m))}catch(e){G=null;console.warn("OCR:",e)}
-  const hd=G=>G&&G.slice(0,60).some(r=>r.some(x=>/nama|name/i.test(x))&&r.some(x=>/katil|bed/i.test(x)));let ok=hd(G);
+  const hd=G=>G&&G.slice(0,60).some(r=>r.some(x=>/nama|name/i.test(x))&&r.some(x=>/katil|bed/i.test(x)));let ok=hd(G);if(stop())return;
   /* page sideways or upside down (common with CamScanner / phone photos): find the right way up and read again */
-  let turn=0;if(!ok){try{toast("Scanned list: reading again (softened, whole page)…");const G2=await ocrGrid(f,m=>toast("Scanned list: "+m),0,{smooth:1,nocrop:1});if(hd(G2)){G=G2;ok=true}}catch(e){console.warn("OCR smooth:",e)}}
+  let turn=0;if(!ok){try{toast("Scanned list: reading again (softened, whole page)…");const G2=await ocrGrid(f,m=>toast("Scanned list: "+m),0,{smooth:1,nocrop:1});if(hd(G2)){G=G2;ok=true}else window._ocrG2=G2}catch(e){console.warn("OCR smooth:",e)}}
+  if(stop())return;
+  /* header row lost or split over two lines (WhatsApp scan, tilted photo): build the list from the shape of each row instead — bed, RN, name — before the slow page-turn check */
+  if(!ok){const A=gridByShape(G),B=gridByShape(window._ocrG2);window._ocrG2=null;
+    /* two readings (normal + softened): keep every RN found in either, and take a bed / name one reading missed from the other */
+    const P=[A,B].filter(Boolean).sort((a,b)=>b.n-a.n);if(P.length){const M=P[0],O=P[1];if(O){const hi=M.G.findIndex(r=>r[0]==="KATIL"&&r[1]==="RN");O.G.slice(O.G.findIndex(r=>r[0]==="KATIL"&&r[1]==="RN")+1).forEach(r=>{const x=M.G.slice(hi+1).find(y=>y[1]===r[1]);if(x){if(!x[0]&&r[0]&&!M.G.slice(hi+1).some(y=>y[0]===r[0]))x[0]=r[0]}else{M.G.push(r);M.n++}})}if(M.n>=3){G=M.G;ok=true}}}
   if(!ok){try{const d=await ocrBestTurn(f,m=>toast("Scanned list: "+m));if(d){toast(`Scanned list: page turned ${d}°, reading again…`);const G2=await ocrGrid(f,m=>toast("Scanned list: "+m),d);if(hd(G2)){G=G2;ok=true;turn=d}}}catch(e){console.warn("OCR turn:",e)}}
+  if(stop())return;
   if(!ok){askPlanFromFile(f,1);return}
   /* the table was cut out of the page, so the title (ward) and the date above it were not read: read the top of the page too, for the ward / date checks */
   try{const H=await ocrHeader(f,turn);if(H.length)G=[...H.map(t=>[t]),...G]}catch(e){console.warn("OCR header:",e)}
-  window._ocrList=1;listFromGrid(G,f)}
+  if(stop())return;window._ocrList=1;listFromGrid(G,f)}
+/* rows recognised by their shape: [bed] RN name … (OCR often loses the header row or splits it over two lines). Returns a grid with a made-up header, plus the ward / date lines */
+function gridByShape(G){if(!G||!S.ward||!WCFG[S.ward])return null;
+  const isRn=x=>{const t=String(x).trim().replace(/^[^\dSO$]+/,"");return/^[\dSsOo$]{6,8}$/.test(t)&&(t.match(/\d/g)||[]).length>=5};
+  const fixRn=x=>String(x).trim().replace(/^[^\dSO$]+/,"").replace(/[Ss$]/g,"5").replace(/[Oo]/g,"0").replace(/\D/g,"");
+  const fixBed=x=>String(x).trim().replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g,"").toUpperCase().replace(/^R[S$]5?(?=\/|$)/,"R5").replace(/^R[S$]/,"R5").replace(/\/8B/,"/B").replace(/\/8(\d)$/,"/B$1").replace(/^RI(?=\/)/,"R1").replace(/^RA(?=\/)/,"R4");
+  const diet=c=>/^[A-Z]{1,7}( [A-Z]{1,5})?$/.test(c)&&!/[AEIOU].*[AEIOU]/.test(c.replace(/ /g,""));
+  const out=[];G.forEach(r=>{const i=r.findIndex(isRn);if(i<0)return;const rn=fixRn(r[i]);let bed="";for(let j=i-1;j>=0&&!bed;j--){const b=fixBed(r[j]);if(b&&matchBed(S.ward,b))bed=b}
+    const nm=r.slice(i+1).map(c=>String(c).replace(/^[^A-Za-z]+|[^A-Za-z.)']+$/g,"").trim()).find(c=>/[A-Za-z]{3,}/.test(c)&&!diet(c.toUpperCase()));if(!nm)return;out.push([bed,rn,nm])});
+  if(out.length<3)return null;const meta=G.filter(r=>/TARIKH|DATE|\bWAD\b|\bWARD\b/i.test(r.join(" "))).slice(0,4);
+  return{n:out.length,G:[...meta,["KATIL","RN","NAMA PESAKIT"],...out]}}
 async function ocrHeader(f,turn){const imgs=await ocrPages(f,2200);if(!imgs[0])return[];const cv=rotCanvas(imgs[0],turn||0);const h=Math.round(cv.height*.32);const c=document.createElement("canvas");c.width=cv.width;c.height=h;c.getContext("2d").drawImage(cv,0,0,cv.width,h,0,0,cv.width,h);
   const r=await Tesseract.recognize(c,"eng");const L=String(r&&r.data&&r.data.text||"").split(/\n+/).map(t=>t.replace(/\s+/g," ").trim()).filter(t=>t.length>2);
   /* only lines that carry the ward or a date (names in the first rows are not wanted here) */
@@ -4252,7 +4294,7 @@ function listFromGrid(G,f){
   if(wc&&S.ward&&wc!==S.ward){if(S.role!=="uki"){openModal(`<div class="m-head"><div class="hx"><h3>Wrong ward?</h3><p>${esc(f.name)}</p></div>${xBtn()}</div><div class="m-body"><div class="banner warn">${svg("list")}<div>This list is for <b>${esc(wc)}</b>, but this is the census of <b>${esc(S.ward)}</b>. It was not loaded. Choose the ${esc(S.ward)} list.</div></div></div><div class="m-foot"><span class="sp"></span><button class="btn btn-pri" onclick="closeModal()">OK</button></div>`);cfLog(f,`Wrong ward: the file is for ${wc}`);return}
     if(!WCFG[wc]){if(!confirm(`This list says ${wtxt}, but you are filling ${S.ward}. Load it anyway?`))return}
     else if(confirm(`This list is for ${wc}, not ${S.ward}.\n\nOK = fill the census of ${wc} with it\nCancel = do not load it`)){S.ward=wc;S.ed=null;edInit();toast("Switched to "+wc+".")}else return}
-  if(gridDateWarn()===false)return;if(window._scan){window._scan.ward=S.ward;window._scan.date=CD();S.scanZ=S.scanZ||100;S.scanHide=0;scanSave()}loadRows(rows,f.name);if(window._scan)refresh();toast(`${rows.length} patients read from the ${window._ocrList?"scanned ":""}PDF${window._gridDate?" ("+fmt(window._gridDate)+")":""}. ${window._ocrList?"Scanned text can have mistakes: check every name, RN and bed. ":""}Check the beds, then fill Step 1 (admissions / transfers in) if not done.`)}
+  if(gridDateWarn()===false)return;if(window._scan){window._scan.ward=S.ward;window._scan.date=CD();S.scanZ=S.scanZ||100;S.scanHide=0;scanSave()}loadRows(rows,f.name);if(window._scan)refresh();toast(`${rows.length} patients read from the ${window._ocrList?"scanned list":"PDF"}${window._gridDate?" ("+fmt(window._gridDate)+")":""}. ${window._ocrList?"Scanned text can have mistakes: check every name, RN and bed. ":""}Check the beds, then fill Step 1 (admissions / transfers in) if not done.`)}
 /* the scanned picture next to the list: ✓ marks the lines the app read; type in what it missed */
 function scanPanelHTML(){const X=scanLoad();if(!X||!S.ed||X.ward!==S.ward||X.date!==CD()||S.scanHide)return X&&S.scanHide&&X.ward===S.ward?`<div style="margin-top:10px"><button class="btn btn-ghost btn-sm" onclick="S.scanHide=0;refresh()">Show the scanned list</button></div>`:"";
   const W=WCFG[S.ward];const R=S.ed.rows.filter(r=>r.name);const dg=t=>String(t||"").replace(/\$/g,"8").replace(/\D/g,"");const nn=t=>String(t||"").toUpperCase().replace(/[^A-Z]/g,"");
@@ -4332,7 +4374,7 @@ function importPop(rows,prev,how){const W=S.ward;const mv=[];rows.forEach(r=>{if
   openModal(`<div class="m-head"><div class="hx"><h3>Today's list loaded · ${esc(W)}</h3><p>${rows.length} patients from ${esc(how)}${nw.length?` · ${nw.length} new`:""}. Check the points below.</p></div>${xBtn()}</div>
   <div class="m-body ipop">
    ${md.length?`<div class="ipsec crit"><b>${svg("bed")} ${md.length} patient${md.length>1?"s":""} in this list ${md.length>1?"have":"has"} MDRO in the UKI masterlist · contact precaution</b>${md.map(r=>`<div class="iprow"><span class="pill p-crit">${r.bed?"Bed "+esc(matchBed(W,r.bed)):"No bed"}</span><b>${esc(r.name)}</b><span>${orgsOf(r).map(k=>esc(subL(k))).join(", ")}</span></div>`).join("")}<small>Matched by RN / IC / name. The bed turns red on the plan.</small></div>`:""}
-   ${mv.length?`<div class="ipsec"><b>${svg("move")} ${mv.length} patient${mv.length>1?"s":""} changed bed (updated automatically from the Excel)</b>${mv.map(m=>`<div class="iprow"><b>${esc(m.r.name)}</b><span>bed ${esc(m.from)} → <b>${esc(matchBed(W,m.r.bed))}</b></span></div>`).join("")}</div>`:""}
+   ${mv.length?`<div class="ipsec"><b>${svg("move")} ${mv.length} patient${mv.length>1?"s":""} changed bed (updated automatically from the list)</b>${mv.map(m=>`<div class="iprow"><b>${esc(m.r.name)}</b><span>bed ${esc(m.from)} → <b>${esc(matchBed(W,m.r.bed))}</b></span></div>`).join("")}</div>`:""}
    ${bw.length?`<div class="ipsec warn"><b>${svg("bed")} MyWard Bedwatcher: ${bw.length} bed${bw.length>1?"s":""} not matching the list</b><div class="hint" style="margin:2px 0 6px">MyWard Bedwatcher shows an infectious disease (e.g. TRO PTB, PTB, CRE) on these beds. In this list, either <b>no patient is on that bed</b> (patient missing from the list, wrong bed, or already discharged), or the patient on that bed <b>does not have the disease ticked</b>. If the list is from a scan, add the missing patients first, then check again.</div>${bw.map(([b,x,st])=>`<div class="iprow"><span class="pill p-warn">Bed ${esc(b)}</span><span>${x.t.map(esc).join(", ")} · ${st.st==="name"?"no patient on this bed in the list":esc(st.r.name)+" · disease not ticked"}</span></div>`).join("")}<small>Check in Step 4 (tap the bed).</small>${bw.some(z=>z[2].st==="tag")?`<button class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="bwApplyAll();closeModal()">Tick the Bedwatcher disease for the patients already on these beds</button>`:""}</div>`:""}
    ${oth?`<div class="ipsec"><b>${svg("move")} ${oth} other patient${oth>1?"s":""} from yesterday not in today's list</b><small>Not MDRO: no need to answer. They are counted as discharged; change it in Step 5 if needed.</small></div>`:""}
    ${ms.length?`<div class="ipsec crit"><b>${svg("move")} ${ms.length} MDRO patient${ms.length>1?"s":""} from yesterday ${ms.length>1?"are":"is"} not in today's list · where did ${ms.length>1?"they":"the patient"} go?</b><div id="ipMiss">${ipMissHTML()}</div><small>Transferred patients appear in the new ward's census and dashboard; the ward only taps the name and chooses the bed. Saved when you submit the census.</small></div>`:""}</div>
@@ -4665,7 +4707,7 @@ function askClose(){if(!window._mDirty){closeModal();return}if(document.querySel
 ["input","change"].forEach(ev=>document.addEventListener(ev,e=>{const t=e.target;if(e.isTrusted&&t&&t.closest&&t.closest("#modal")&&!t.closest(".mconf")&&t.type!=="search"&&!t.dataset.nodirty)window._mDirty=true},true));
 document.addEventListener("keydown",e=>{if(e.key!=="Escape"||$("modalBg").hidden)return;const q=document.querySelector(".mconf");if(q){q.remove();return}askClose()});
 window.addEventListener("beforeunload",e=>{if(window._mDirty&&!$("modalBg").hidden){e.preventDefault();e.returnValue=""}});
-function toast(t){const e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(window._tt);window._tt=setTimeout(()=>e.hidden=true,4200)}
+function toast(t){if(window._ocrB&&/^Scanned list: /.test(t)){const m=$("obM");if(m)m.textContent=t.replace(/^Scanned list: /,"");return}const e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(window._tt);window._tt=setTimeout(()=>e.hidden=true,4200)}
 function isDark(){const t=document.documentElement.dataset.theme;return t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches}
 function paintThm(){$("thmBtn").classList.toggle("dark",isDark())}
 function toggleTheme(){document.documentElement.dataset.theme=isDark()?"light":"dark";paintThm();try{localStorage.setItem("mdroThm",document.documentElement.dataset.theme)}catch(e){}if(S.tab==="analysis")refresh()}
