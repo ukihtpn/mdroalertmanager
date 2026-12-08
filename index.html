@@ -1187,7 +1187,7 @@ const rng=(a,b)=>Array.from({length:b-a+1},(_,k)=>String(a+k));
 /* Ward set and bed lists from CENSUS HARIAN MDRO & PENYAKIT BERJANGKIT (2026 sheets). label = name used in sheet JUMLAH MDRO */
 const WARD_CFG=[
  {code:"W1",label:"W1",disc:"MEDIKAL",bld:"MB",mean:8,beds:rng(1,40)},
- {code:"W2",label:"W2",disc:"MEDIKAL",bld:"MB",mean:8,beds:rng(1,40).concat(["4A","4B"])},
+ {code:"W2",label:"W2",disc:"MEDIKAL",bld:"MB",mean:8,beds:rng(1,26).concat(["4A"],rng(27,32),["4B"],rng(33,40))},
  {code:"W3",label:"W3",disc:"MEDIKAL",bld:"MB",mean:8,beds:rng(1,40)},
  {code:"W4",label:"W4",disc:"SURGIKAL, ORTHO",bld:"MB",mean:9,beds:rng(1,44)},
  {code:"W6",label:"W6 ISO",disc:"MEDIKAL",bld:"MB",mean:3,beds:["R1/1","R1/2","R1/3","R1/4","R1/5","R2","R3","R4/1","R4/2","R4/3","R4/4","R5/1","R5/2","R5/3","R5/4","R6/1","R6/2","R7/1","R7/2","R8/1","R8/2","R9/1","R9/2"]},
@@ -2935,11 +2935,14 @@ function rMapping(){const M=S.map;if(S.role==="ward"){M.ward=S.ward;M.bld=WCFG[S
   ${(()=>{const w=S.role==="ward"?S.ward:"";const R=[...MOVES].filter(m=>(!w||m.from===w||m.to===w)&&m.type!=="BED"&&(m.type!=="DISCHARGE"||mdroOf(m).length)).sort((a,b)=>b.at-a.at).slice(0,8);
     return`<div class="panel" style="margin-top:16px"><div class="ph"><div><h3>Recent movements</h3><p>Ward transfers &amp; discharges of MDRO patients.</p></div><button class="btn btn-ghost btn-sm" onclick="go('moves')">View all</button></div><div class="moves">${R.map(mvHTML).join("")||'<div class="hint" style="margin:0">None.</div>'}</div></div>`})()}`}
 function bedTip(b,r,s){const e=EXTMETA[b];const xl=e?` (extra${e.near?", near bed "+e.near:""}${e.note?", "+e.note:""})`:"";if(!r)return`Bed ${b}${xl} · ${IMPMODE?"no infection records":"empty"}`;return`Bed ${b}${xl} · ${r.name||"imported data"}${r.carry?` (from ${fmt(r.carry)})`:""}`+(s.orgs.length?` · MDRO ${s.orgs.join(", ")}`:"")+((r.inf||[]).length?` · ${(r.inf).map(k=>infTxt(r,k,S.role)).join(", ")}`:"")+((r.dev||[]).length?` · ${r.dev.join(", ")}`:"")}
+/* fixed beds that are not drawn on the floor plan picture: shown next to the bed they stand beside (W2: EXT 4A / 4B are inside cubicle 4, before bed 27 and after bed 32). UKI can still move them with Update floor plan */
+const BED_NEAR={W2:{"4A":["27",-1],"4B":["32",1]}};
+function nearPos(w,P,b){const n=(BED_NEAR[w]||{})[b];if(!n||!P.pos[n[0]])return null;const p=P.pos[n[0]];return[Math.max(3,Math.min(97,p[0]+3.8*n[1])),p[1]]}
 function extPos(P,b,list){const e=EXTMETA[b];if(e&&Array.isArray(e.pos))return e.pos;if(P.pos[b])return P.pos[b];if(!e||!P.pos[e.near])return null;const k=list.filter(x=>EXTMETA[x]&&EXTMETA[x].near===e.near).indexOf(b);const p=P.pos[e.near];return[Math.min(97,p[0]+3.8*(k+1)),p[1]]}
 function mapDraw(W,byBed){const P=planFor(W.code,PLANDATE);const focus=S.map.focus;const extUsed=[...new Set(Object.keys(byBed).filter(isExt).concat(Object.keys(EXTMETA)))].sort(bedNat);
-  if(P&&P.img){const pos=b=>isExt(b)?extPos(P,b,extUsed):P.pos[b];const extOff=extUsed.filter(b=>!pos(b));return`<div class="stage" id="stage"><img src="${P.img}" alt="Floor plan ${esc(W.code)}">`+W.beds.concat(extUsed).filter(b=>pos(b)).map(b=>{const r=byBed[b],s=rowState(r);const q=pos(b);
+  if(P&&P.img){const pos=b=>isExt(b)?extPos(P,b,extUsed):P.pos[b]||nearPos(W.code,P,b);const extOff=extUsed.filter(b=>!pos(b));return`<div class="stage" id="stage"><img src="${P.img}" alt="Floor plan ${esc(W.code)}">`+W.beds.concat(extUsed).filter(b=>pos(b)).map(b=>{const r=byBed[b],s=rowState(r);const q=pos(b);
       return`<button class="bed-m st-${s.st}${s.ring?" rg-"+s.ring:""}${isExt(b)?" xb":""}${focus===b?" focus":""}" style="left:${q[0]}%;top:${q[1]}%" data-bed="${esc(b)}" title="${esc(bedTip(b,r,s))}" aria-label="${esc(bedTip(b,r,s))}">${esc(b.replace("ISO ","I").replace("EXT ","E"))}</button>`}).join("")+`</div>${extOff.length?extStrip(extOff,byBed):""}
-      ${W.beds.some(b=>!P.pos[b])?`<div class="hint">Beds not yet placed on the plan: ${W.beds.filter(b=>!P.pos[b]).map(esc).join(", ")}</div>`:""}`}
+      ${W.beds.some(b=>!pos(b))?`<div class="hint">Beds not yet placed on the plan: ${W.beds.filter(b=>!pos(b)).map(esc).join(", ")}</div>`:""}`}
   /* grid fallback: ISO / rooms / bays of 6 */
   const groups=[];const iso=W.beds.filter(b=>/ISO|^R\d/.test(b)&&!/\//.test(b));const rooms={};
   W.beds.forEach(b=>{if(/\//.test(b)){const k=b.split("/")[0];(rooms[k]=rooms[k]||[]).push(b)}});
@@ -4024,6 +4027,7 @@ function rowChips(r){const o=orgsOf(r),mw=(r.mw||[]).filter(x=>!o.includes(x));c
   o.forEach(x=>h+=`<span class="pill p-crit">MDRO · ${esc(x)}</span>`);mw.forEach(x=>h+=`<span class="pill p-crit">MDRO (ward) · ${esc(x)}</span>`);h+=ctPills(r);
   (r.inf||[]).forEach(k=>h+=`<span class="pill ${INFP[k]==="air"?"p-air":INFP[k]==="drop"?"p-dpl":INFP[k]==="contact"?"p-con":"p-mut"}">${esc(k==="OTHERS"&&r.oth?"OTHERS: "+r.oth:k)}</span>`);
   (r.dev||[]).forEach(d=>h+=`<span class="pill p-brand">${d==="VENTILATOR"?"VENT":esc(d)}</span>`);
+  if(r.yBed)h+=`<span class="pill p-mut" title="The scan read the bed as ${esc(r.yBed)}">Bed from last census (scan read ${esc(r.yBed)})</span>`;
   if(r._in||(l.st==="TR"&&l.ward===S.ward))h+=(/^UKI/.test(r._in||"")?`<span class="pill p-crit">Identified by UKI · confirm bed</span>`:`<span class="pill p-drop">Transfer in from ${esc(r._in||l.from)}</span>`);
   else if(l.st==="IN"&&l.ward===S.ward&&r.bed&&l.bed!==r.bed)h+=`<span class="pill ${orgsOf(r).length||(r.mw||[]).length?"p-crit":"p-brand"}">Moved: bed ${esc(l.bed)} → ${esc(r.bed)}</span>`;
   else if(l.st==="IN"&&l.ward!==S.ward)h+=`<span class="pill p-drop">From ${esc(l.ward)} · auto transfer</span>`;
@@ -4090,6 +4094,7 @@ function infCell(r,i){if(!r.name&&!r.rn)return"";const o=orgsOf(r);let h="";
   o.forEach(x=>h+=`<span class="pill p-crit">MDRO · ${esc(x)}</span>`);
   (r.inf||[]).forEach(k=>h+=`<span class="pill ${INFP[k]==="air"?"p-air":INFP[k]==="drop"?"p-dpl":INFP[k]==="contact"?"p-con":"p-mut"}">${esc(k==="OTHERS"&&r.oth?"OTHERS: "+r.oth:k)}</span>`);if((r.mw||[]).some(k=>OTHM.includes(k))&&r.mwo)h+=`<span class="pill p-crit">${esc(r.mwo)}</span>`;
   const l=locate(r);
+  if(r.yBed)h+=`<span class="pill p-mut" title="The scan read the bed as ${esc(r.yBed)}">Bed from last census (scan read ${esc(r.yBed)})</span>`;
   if(r._in||(l.st==="TR"&&l.ward===S.ward))h+=(/^UKI/.test(r._in||"")?`<span class="pill p-crit">Identified by UKI · confirm bed</span>`:`<span class="pill p-drop">Transfer in from ${esc(r._in||l.from)}</span>`);
   else if(l.st==="IN"&&l.ward===S.ward&&r.bed&&l.bed!==r.bed)h+=`<span class="pill p-brand">Change bed ${esc(l.bed)} → ${esc(r.bed)}</span>`;
   else if(l.st==="IN"&&l.ward!==S.ward)h+=`<span class="pill p-drop">Now in census ${esc(l.ward)} · auto transfer</span>`;
@@ -4289,7 +4294,10 @@ async function scanList0(f,stop){toast("Scanned list: reading the text on this d
   if(!ok){const A=gridByShape(G),B=gridByShape(window._ocrG2);window._ocrG2=null;
     /* two readings (normal + softened): keep every RN found in either, and take a bed / name one reading missed from the other */
     const P=[A,B].filter(Boolean).sort((a,b)=>b.n-a.n);if(P.length){const M=P[0],O=P[1];if(O){const hi=M.G.findIndex(r=>r[0]==="KATIL"&&r[1]==="RN");O.G.slice(O.G.findIndex(r=>r[0]==="KATIL"&&r[1]==="RN")+1).forEach(r=>{const x=M.G.slice(hi+1).find(y=>y[1]===r[1]);if(x){if(!x[0]&&r[0]&&!M.G.slice(hi+1).some(y=>y[0]===r[0]))x[0]=r[0]}else{M.G.push(r);M.n++}})}if(M.n>=3){G=M.G;ok=true}}}
-  if(!ok){try{const d=await ocrBestTurn(f,m=>toast("Scanned list: "+m));if(d){toast(`Scanned list: page turned ${d}°, reading again…`);const G2=await ocrGrid(f,m=>toast("Scanned list: "+m),d);if(hd(G2)){G=G2;ok=true;turn=d}}}catch(e){console.warn("OCR turn:",e)}}
+  if(!ok){try{const d=await ocrBestTurn(f,m=>toast("Scanned list: "+m));if(d){toast(`Scanned list: page turned ${d}°, reading again…`);let G2=await ocrGrid(f,m=>toast("Scanned list: "+m),d);
+      /* the table cut-out can drop the first columns (BIL / KATIL / RN) of a turned page: read the whole page instead */
+      if(!hd(G2)&&!stop()){toast("Scanned list: reading the whole turned page…");const G3=await ocrGrid(f,m=>toast("Scanned list: "+m),d,{nocrop:1});if(hd(G3))G2=G3;else{const P=gridByShape(G3)||gridByShape(G2);if(P&&P.n>=3)G2=P.G}}
+      if(hd(G2)){G=G2;ok=true;turn=d}}}catch(e){console.warn("OCR turn:",e)}}
   if(stop())return;
   if(!ok){askPlanFromFile(f,1);return}
   /* the table was cut out of the page, so the title (ward) and the date above it were not read: read the top of the page too, for the ward / date checks */
@@ -4316,7 +4324,7 @@ function listFromGrid(G,f){
   if(wc&&S.ward&&wc!==S.ward){if(S.role!=="uki"){openModal(`<div class="m-head"><div class="hx"><h3>Wrong ward?</h3><p>${esc(f.name)}</p></div>${xBtn()}</div><div class="m-body"><div class="banner warn">${svg("list")}<div>This list is for <b>${esc(wc)}</b>, but this is the census of <b>${esc(S.ward)}</b>. It was not loaded. Choose the ${esc(S.ward)} list.</div></div></div><div class="m-foot"><span class="sp"></span><button class="btn btn-pri" onclick="closeModal()">OK</button></div>`);cfLog(f,`Wrong ward: the file is for ${wc}`);return}
     if(!WCFG[wc]){if(!confirm(`This list says ${wtxt}, but you are filling ${S.ward}. Load it anyway?`))return}
     else if(confirm(`This list is for ${wc}, not ${S.ward}.\n\nOK = fill the census of ${wc} with it\nCancel = do not load it`)){S.ward=wc;S.ed=null;edInit();toast("Switched to "+wc+".")}else return}
-  if(gridDateWarn()===false)return;if(window._scan){window._scan.ward=S.ward;window._scan.date=CD();S.scanZ=S.scanZ||100;S.scanHide=0;scanSave()}loadRows(rows,f.name);if(window._scan)refresh();toast(`${rows.length} patients read from the ${window._ocrList?"scanned list":"PDF"}${window._gridDate?" ("+fmt(window._gridDate)+")":""}. ${window._ocrList?"Scanned text can have mistakes: check every name, RN and bed. ":""}Check the beds, then fill Step 1 (admissions / transfers in) if not done.`)}
+  if(gridDateWarn()===false)return;window._yFix=window._ocrList?ocrFromY(rows):null;rows.forEach(r=>delete r._bedRaw);if(window._scan){window._scan.ward=S.ward;window._scan.date=CD();S.scanZ=S.scanZ||100;S.scanHide=0;scanSave()}loadRows(rows,f.name);if(window._scan)refresh();const yf=window._yFix;toast(`${rows.length} patients read from the ${window._ocrList?"scanned list":"PDF"}${window._gridDate?" ("+fmt(window._gridDate)+")":""}. ${yf?`${yf.nm?yf.nm+" name"+(yf.nm>1?"s":""):""}${yf.nm&&yf.nb?" and ":""}${yf.nb?yf.nb+" bed"+(yf.nb>1?"s":""):""} taken from the census of ${fmt(yf.d)} (same patient). `:""}${window._ocrList?"Scanned text can have mistakes: check every name, RN and bed. ":""}Check the beds, then fill Step 1 (admissions / transfers in) if not done.`)}
 /* the scanned picture next to the list: ✓ marks the lines the app read; type in what it missed */
 function scanPanelHTML(){const X=scanLoad();if(!X||!S.ed||X.ward!==S.ward||X.date!==CD()||S.scanHide)return X&&S.scanHide&&X.ward===S.ward?`<div style="margin-top:10px"><button class="btn btn-ghost btn-sm" onclick="S.scanHide=0;refresh()">Show the scanned list</button></div>`:"";
   const W=WCFG[S.ward];const R=S.ed.rows.filter(r=>r.name);const dg=t=>String(t||"").replace(/\$/g,"8").replace(/\D/g,"");const nn=t=>String(t||"").toUpperCase().replace(/[^A-Z]/g,"");
@@ -4329,6 +4337,18 @@ function scanPanelHTML(){const X=scanLoad();if(!X||!S.ed||X.ward!==S.ward||X.dat
      ${empty.map(b=>`<div class="scnrow"><b class="scnb">${esc(b)}</b><input id="scn_n_${esc(b)}" placeholder="Name" aria-label="Name for bed ${esc(b)}" onkeydown="if(event.key==='Enter')scanAdd('${esc(b)}')"><input id="scn_r_${esc(b)}" placeholder="RN" inputmode="numeric" aria-label="RN for bed ${esc(b)}" style="max-width:96px" onkeydown="if(event.key==='Enter')scanAdd('${esc(b)}')"><button class="btn btn-ghost btn-sm" onclick="scanAdd('${esc(b)}')">Add</button></div>`).join("")||`<div class="hint">Every bed has a patient.</div>`}</div></div></div>`}
 function scanAdd(b){const n=($("scn_n_"+b)||{}).value||"",rn=($("scn_r_"+b)||{}).value||"";if(!n.trim()){warnPop("Type the patient's name first.");return}S.ed.rows.push({bed:b,name:n.trim().toUpperCase(),rn:rn.replace(/\D/g,""),ic:"",inf:[],dev:[],mw:[]});S.ed._dirty=true;const st=document.querySelector(".scanimg")?.scrollTop||0;refresh();const e=document.querySelector(".scanimg");if(e)e.scrollTop=st;toast(`Bed ${b}: ${n.trim().toUpperCase()} added.`)}
 /* scanned text: keep only what looks like a bed / RN / name / diet code; drop stray marks left by the table lines */
+/* scanned list: a patient who was in the last census (same RN, or a name that reads almost the same with a matching bed / RN)
+   gets the name, RN and IC from that census; a bed that was misread (not a bed of the ward, or read with wrong letters) takes the bed from that census */
+function ocrFromY(rows){const P=yPrev();if(!P)return null;const W=WCFG[S.ward];const ok=b=>!!b&&!!W&&(W.beds.map(String).includes(String(b))||isExt(b));
+  const cn=x=>String(x||"").toUpperCase().replace(/[^A-Z0-9]/g,"").replace(/(\d)B(?=\d)/g,"$1");let nm=0,nb=0;const used=new Set();
+  rows.forEach(r=>{if(!r.name)return;const rn=normRN(r.rn);const L=P.rows.filter(x=>x.name&&!used.has(x));
+    let p=rn&&L.find(x=>normRN(x.rn)===rn);
+    if(!p)p=L.find(x=>yLike(r.name,x.name)&&((r.bed&&String(x.bed)===String(r.bed))||(rn&&normRN(x.rn)&&lev(rn,normRN(x.rn))<=1)));
+    if(!p)return;used.add(p);
+    if(normN(r.name)!==normN(p.name)){r.name=p.name;r.yUsed=1;nm++}if(p.rn&&normRN(r.rn)!==normRN(p.rn))r.rn=p.rn;if(p.ic&&!r.ic)r.ic=p.ic;
+    const sure=ok(r.bed)&&cn(r._bedRaw)===cn(r.bed);
+    if(p.bed&&String(p.bed)!==String(r.bed)&&!sure&&!rows.some(o=>o!==r&&String(o.bed)===String(p.bed))){r.yBed=r.bed||"—";r.bed=p.bed;nb++}});
+  return nm||nb?{nm,nb,d:P.date}:null}
 function ocrClean(rows){const DC=new Set(DIET_CODES.map(d=>d[0]).concat(DIET_EXTRA).filter(Boolean).map(x=>x.toUpperCase()));
   rows.forEach(r=>{let rn=String(r.rn||"").toUpperCase().replace(/\$/g,"8").replace(/^S/,"8").replace(/[O]/g,"0").replace(/[LI|!]/g,"1").replace(/[S]/g,"5").replace(/[B]/g,"8").replace(/\D/g,"");r.rn=rn.length>=5&&rn.length<=8?rn:"";
     r.name=String(r.name||"").toUpperCase().replace(/[^A-Z@'\/ .-]/g," ").split(/\s+/).filter((t,i,A)=>t&&(t.length>2||/^(A\/[LP]|AL|AP|BIN|BT|BN|@|MD)$/.test(t)||(i>0&&i<A.length-1))).join(" ").replace(/^[^A-Z]+|[^A-Z]+$/g,"").trim();
@@ -4353,9 +4373,9 @@ function parseGrid(grid){grid=grid.filter(r=>r.some(c=>String(c??"").trim()!==""
   const devs=s=>s.toUpperCase().split(/[,;/+ ]/).map(x=>x.trim()).map(x=>x==="VENT"?"VENTILATOR":x==="CBD"||x==="SPC"?"CBD/SPC":x).filter(x=>DEVS.some(d=>d[0]===x));
   const extOf=r=>{const z=zc>=0?String(r[zc]??"").trim().toUpperCase():"";const m=z.match(/^EXT\s*(\d+)/);return m?"EXT "+m[1]:""};
   /* RN and name read as one piece ("123456 AHMAD", e.g. a PDF printed from Google Sheets): split them */
-  const rnName=r=>{let n=cell(r,idx.name),rn=cell(r,idx.rn);const sp=t=>String(t).match(/^([A-Z]{0,2}\d{5,8})\s+([A-Za-z@'].*)$/);
+  const rnName=r=>{let n=cell(r,idx.name),rn=cell(r,idx.rn);/* scanned page: the NAMA PESAKIT column can be split in two (part of the name lands in an extra column before NAMA) */if(idx.rn>=0&&idx.name-idx.rn>1){const pre=r.slice(idx.rn+1,idx.name).map(x=>String(x||"").trim()).filter(x=>/^[A-Za-z@'.\/ -]{2,}$/.test(x)).join(" ");if(pre)n=(pre+" "+n).trim()}const sp=t=>String(t).match(/^([A-Z]{0,2}\d{5,8})\s+([A-Za-z@'].*)$/);
     let m=!n&&sp(rn);if(m){rn=m[1];n=m[2]}else if((m=sp(n))&&!/\d{5}/.test(rn)){rn=m[1];n=m[2]}return{n,rn}};
-  return grid.map(r=>{const q=rnName(r);return{bed:extOf(r)||matchBed(S.ward,cell(r,idx.bed)),name:stripDiet(q.n),rn:q.rn,ic:cell(r,idx.ic),inf:[...new Set(infs(cell(r,idx.inf)))],dev:[...new Set(devs(cell(r,idx.dev)))],diet:cell(r,idx.diet).toUpperCase(),dnote:cell(r,idx.dnote)}}).filter(r=>r.name&&/[A-Z]{2}/.test(r.name)&&!/^(TANDATANGAN|DISEDIAKAN|JUMLAH|NAMA PESAKIT)/.test(r.name))}
+  return grid.map(r=>{const q=rnName(r);return{_bedRaw:cell(r,idx.bed),bed:extOf(r)||matchBed(S.ward,cell(r,idx.bed)),name:stripDiet(q.n),rn:q.rn,ic:cell(r,idx.ic),inf:[...new Set(infs(cell(r,idx.inf)))],dev:[...new Set(devs(cell(r,idx.dev)))],diet:cell(r,idx.diet).toUpperCase(),dnote:cell(r,idx.dnote)}}).filter(r=>r.name&&/[A-Z]{2}/.test(r.name)&&!/^(TANDATANGAN|DISEDIAKAN|JUMLAH|NAMA PESAKIT)/.test(r.name))}
 const BADNAME=/I DO NOT HAVE|NOT ENOUGH INFORMATION|PROVIDED CONTEXT|CORRESPONDING TO|^#(N\/A|REF!?|VALUE!?|NAME\?|ERROR!?)|^ERROR\b|LOADING\.\.\./i;
 function badName(n){n=String(n||"");return BADNAME.test(n)||n.split(/\s+/).length>9||n.length>70}
 /* ward lists often carry a short name ("KUMAR"); when an earlier census has the full name for the same patient, use it */
