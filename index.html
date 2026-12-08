@@ -4173,7 +4173,7 @@ function wordsToItems(W,band){W=W.filter(w=>w.t&&!/^[|_\-—=~.,:;'"`]+$/.test(w
 function rotCanvas(cv,deg){if(!deg)return cv;const c=document.createElement("canvas");const sw=deg%180!==0;c.width=sw?cv.height:cv.width;c.height=sw?cv.width:cv.height;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.translate(c.width/2,c.height/2);x.rotate(deg*Math.PI/180);x.drawImage(cv,-cv.width/2,-cv.height/2);return c}
 /* which way up? read a small copy at each turn and keep the one with the most clear words */
 async function ocrBestTurn(f,say){await loadTessA();const imgs=await ocrPages(f,1400);const cv=imgs[0];if(!cv)return 0;let best={d:0,s:-1};
-  for(const d of [90,270,180,0]){if(say)say(`Checking which way up the page is (${d}°)…`);try{const r=await Tesseract.recognize(rotCanvas(cv,d),"eng");const W=(r&&r.data&&r.data.words)||[];const s=W.filter(w=>w.confidence>70&&/[A-Za-z]{3,}/.test(w.text)).length+(W.some(w=>/^(NAMA|KATIL)/i.test(w.text))?40:0);if(s>best.s)best={d,s}}catch(e){}}
+  for(const d of [90,270,180,0]){if(say)say(`Checking which way up the page is (${d}°)…`);try{if(window._ocrX)break;const r=await ocrT(Tesseract.recognize(rotCanvas(cv,d),"eng"),60000);const W=(r&&r.data&&r.data.words)||[];const s=W.filter(w=>w.confidence>70&&/[A-Za-z]{3,}/.test(w.text)).length+(W.some(w=>/^(NAMA|KATIL)/i.test(w.text))?40:0);if(s>best.s)best={d,s}}catch(e){}}
   return best.d}
 async function ocrPages(f,max){const imgs=[];
   if(/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)){const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;for(let pn=1;pn<=Math.min(pdf.numPages,3);pn++){const pg=await pdf.getPage(pn);const v0=pg.getViewport({scale:1});const vp=pg.getViewport({scale:max/Math.max(v0.width,v0.height)});const cv=document.createElement("canvas");cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);const cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,cv.width,cv.height);await pg.render({canvasContext:cx,viewport:vp}).promise;imgs.push(cv)}}
@@ -4191,7 +4191,7 @@ function deskewCv(cv){const k=Math.min(1,900/Math.max(cv.width,cv.height));const
 /* share of patient rows (with a name / RN) whose bed cell is empty */
 function bedGaps(T){const hi=T.findIndex(r=>r.some(c=>/NAMA|NAME|PESAKIT/i.test(c))&&r.some(c=>/KATIL|BED/i.test(c)));if(hi<0)return 0;const bi=T[hi].findIndex(c=>/KATIL|BED/i.test(c));
   const B=T.slice(hi+1).filter(r=>r.some((c,i)=>i!==bi&&/[A-Z]{3,}|\d{5,}/i.test(c)));if(B.length<3)return 0;return B.filter(r=>!/\d/.test(r[bi]||"")).length/B.length}
-async function tessWords(cv,psm){if(!Tesseract.createWorker)return null;if(!window._TW)window._TW=Tesseract.createWorker("eng");const w=await window._TW;await w.setParameters({tessedit_pageseg_mode:psm});let r;try{r=await w.recognize(cv,{},{text:true,tsv:true,blocks:true})}finally{await w.setParameters({tessedit_pageseg_mode:"3"})}
+async function tessWords(cv,psm){if(!Tesseract.createWorker)return null;if(!window._TW)window._TW=Tesseract.createWorker("eng");const w=await window._TW;await w.setParameters({tessedit_pageseg_mode:psm});let r;try{r=await ocrT(w.recognize(cv,{},{text:true,tsv:true,blocks:true}),150000)}finally{await w.setParameters({tessedit_pageseg_mode:"3"})}
   const D=r&&r.data||{};return D.words&&D.words.length?D.words.map(w=>({t:w.text,x0:w.bbox.x0,y0:w.bbox.y0,x1:w.bbox.x1,y1:w.bbox.y1,conf:w.confidence,sy:(w.symbols||[]).map(c=>({t:c.text,x0:c.bbox.x0,x1:c.bbox.x1}))})):tsvWords(D.tsv)}
 async function ocrGrid(f,say,turn,opt){await loadTessA();opt=opt||{};const out=[];let imgs=[];
   if(/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)){const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;for(let pn=1;pn<=Math.min(pdf.numPages,3);pn++){const pg=await pdf.getPage(pn);const v0=pg.getViewport({scale:1});const vp=pg.getViewport({scale:(window._ocrMax||4200)/Math.max(v0.width,v0.height)});const cv=document.createElement("canvas");cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);const cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,cv.width,cv.height);await pg.render({canvasContext:cx,viewport:vp}).promise;imgs.push(cv)}}
@@ -4199,7 +4199,7 @@ async function ocrGrid(f,say,turn,opt){await loadTessA();opt=opt||{};const out=[
   imgs=imgs.map(c=>{let x=rotCanvas(c,turn||0);try{x=deskewCv(x)}catch(e){}if(opt.smooth)x=smoothCv(x);return opt.nocrop?x:cropTable(x)});window._scan=null;for(let i=0;i<imgs.length;i++){if(say)say(`Reading page ${i+1} of ${imgs.length}…`);const cv=imgs[i];
     if(i===0){try{const k=Math.min(1,1800/Math.max(cv.width,cv.height));const sc=document.createElement("canvas");sc.width=Math.round(cv.width*k);sc.height=Math.round(cv.height*k);sc.getContext("2d").drawImage(cv,0,0,sc.width,sc.height);window._scan={img:sc.toDataURL("image/jpeg",.8),w:cv.width,h:cv.height,name:f.name,words:[]}}catch(e){}}
     const band=cleanTable(cv);
-    const r=await Tesseract.recognize(cv,"eng",{},{text:true,tsv:true,blocks:true});const D=r&&r.data||{};
+    const r=await ocrT(Tesseract.recognize(cv,"eng",{},{text:true,tsv:true,blocks:true}),150000);const D=r&&r.data||{};
     let W=(D.words&&D.words.length?D.words.map(w=>({t:w.text,x0:w.bbox.x0,y0:w.bbox.y0,x1:w.bbox.x1,y1:w.bbox.y1,conf:w.confidence,sy:(w.symbols||[]).map(c=>({t:c.text,x0:c.bbox.x0,x1:c.bbox.x1}))})):tsvWords(D.tsv));
     if(i===0&&window._scan)window._scan.words=W.map(w=>({t:String(w.t||""),y:(w.y0+w.y1)/2,x:w.x0}));
     let T=(band.xs||[]).length>=4?ruledTable(W,band,band.xs):null;
@@ -4283,7 +4283,11 @@ async function pdfNameList(f){let G=null;try{G=await pdfGrid(f)}catch(e){}
 function ocrBusy(on){const e=$("ocrBusy");if(!e)return;clearInterval(window._obI);window._ocrB=!!on;e.hidden=!on;if(on){window._ocrX=0;const t0=Date.now();$("obS").textContent="0";$("obM").textContent="Starting…";window._obI=setInterval(()=>{$("obS").textContent=Math.round((Date.now()-t0)/1000)},1000)}}
 function ocrCancel(){window._ocrX=1;ocrBusy(0);toast("Reading cancelled.")}
 window.addEventListener("beforeunload",e=>{if(window._ocrB){e.preventDefault();e.returnValue=""}});
-async function scanList(f){if(window._ocrB)return;ocrBusy(1);const w0=S.ward,d0=CD(),t0=S.tab;try{await scanList0(f,()=>window._ocrX||S.ward!==w0||CD()!==d0||S.tab!==t0)}finally{const x=window._ocrX;ocrBusy(0);window._ocrX=x}}
+/* one OCR step must not hang the page: give up on it after ms (the slow phone / a stuck worker), and give up on the whole list after 4 minutes */
+function ocrT(p,ms){return Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(new Error("OCR step timed out")),ms))])}
+async function scanList(f){if(window._ocrB)return;ocrBusy(1);const w0=S.ward,d0=CD(),t0=S.tab;let late=false;const T=setTimeout(()=>{late=true;window._ocrX=1},240000);
+  try{await scanList0(f,()=>window._ocrX||S.ward!==w0||CD()!==d0||S.tab!==t0)}finally{clearTimeout(T);const x=window._ocrX;ocrBusy(0);window._ocrX=x}
+  if(late){try{cfLog(f,"Reading took over 4 minutes and was stopped")}catch(e){}warnPop("This list could not be read in 4 minutes, so the app stopped.\nTry a clearer, upright scan (CamScanner, or Print → Save as PDF), or send it to UKI.");try{waOffer(f)}catch(e){}}}
 async function scanList0(f,stop){toast("Scanned list: reading the text on this device…");let G=null;
   try{G=await ocrGrid(f,m=>toast("Scanned list: "+m))}catch(e){G=null;console.warn("OCR:",e)}
   const hd=G=>G&&G.slice(0,60).some(r=>r.some(x=>/nama|name/i.test(x))&&r.some(x=>/katil|bed/i.test(x)));let ok=hd(G);if(stop())return;
